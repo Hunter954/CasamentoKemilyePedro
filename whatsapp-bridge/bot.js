@@ -18,7 +18,11 @@ async function resolveRecipient(socket, phone) {
   for (const candidate of [number, alternate].filter(Boolean)) {
     const registrations = await socket.onWhatsApp(candidate);
     const recipient = registrations?.find(entry => entry.exists && allowed.has(entry.jid));
-    if (recipient) return recipient.jid;
+    if (recipient) {
+      // The verified phone lookup can return a WhatsApp-assigned identity for encryption.
+      const lid = recipient.lid;
+      return typeof lid === 'string' && /^[1-9]\d{5,19}@lid$/.test(lid) ? lid : recipient.jid;
+    }
   }
   throw new Error('O WhatsApp não confirmou o cadastro deste telefone. Confira o DDD e o número do contato.');
 }
