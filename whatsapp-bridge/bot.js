@@ -4,12 +4,12 @@ const db = require('./db');
 const { receiveContacts } = require('./contact-import');
 let sock=null, starting=false, reconnectTimer=null;
 const sessionId=process.env.WA_SESSION_ID || 'kemily-pedro-casamento';
-const state={ready:false,qr:null,status:'Aguardando in�cio',lastError:null,connectedAt:null,lastQrAt:null,phone:null};
+const state={ready:false,qr:null,status:'Aguardando início',lastError:null,connectedAt:null,lastQrAt:null,phone:null};
 function normalizePhone(v){const raw=String(v||'').trim();const d=raw.replace(/\D/g,''); if(!d)return ''; return !raw.startsWith('+')&&(d.length===10||d.length===11)?`55${d}`:d;}
 async function resolveRecipient(socket, phone) {
   const number = normalizePhone(phone);
   if (!/^[1-9]\d{7,14}$/.test(number)) {
-    throw new Error('Telefone inv�lido. Confira o c�digo do pa�s e o DDD.');
+    throw new Error('Telefone inválido. Confira o código do país e o DDD.');
   }
 
   const legacyMobile = /^(55\d{2})([6-9]\d{7})$/.exec(number);
@@ -20,27 +20,27 @@ async function resolveRecipient(socket, phone) {
     const recipient = registrations?.find(entry => entry.exists && allowed.has(entry.jid));
     if (recipient) return recipient.jid;
   }
-  throw new Error('O WhatsApp n�o confirmou o cadastro deste telefone. Confira o DDD e o n�mero do contato.');
+  throw new Error('O WhatsApp não confirmou o cadastro deste telefone. Confira o DDD e o número do contato.');
 }
 
 async function sendToRecipient(phone, content) {
   const socket = sock;
   if (!socket || !state.ready) {
-    throw new Error('WhatsApp desconectado. Abra Conex�o WhatsApp para conferir a sess�o.');
+    throw new Error('WhatsApp desconectado. Abra Conexão WhatsApp para conferir a sessão.');
   }
-  let stage = 'consulta do destinat�rio';
+  let stage = 'consulta do destinatário';
   try {
     const recipient = await resolveRecipient(socket, phone);
-    if (sock !== socket || !state.ready) throw new Error('A conex�o caiu antes do envio. Tente novamente ap�s reconectar.');
+    if (sock !== socket || !state.ready) throw new Error('A conexão caiu antes do envio. Tente novamente após reconectar.');
     stage = 'envio';
     const result = await socket.sendMessage(recipient, content);
-    if (!result?.key?.id) throw new Error('O WhatsApp n�o confirmou o envio.');
+    if (!result?.key?.id) throw new Error('O WhatsApp não confirmou o envio.');
     return { id: result.key.id, remoteJid: result.key.remoteJid || recipient };
   } catch (error) {
     const status = error?.output?.statusCode;
     if (status === 400 || /^bad[ -]request$/i.test(error?.message || '')) {
-      console.warn('[WhatsApp] Solicita��o recusada na etapa de %s', stage);
-      throw new Error(`O WhatsApp recusou a solicita��o na etapa de ${stage}. Confira o n�mero do contato e a conex�o antes de tentar novamente.`);
+      console.warn('[WhatsApp] Solicitação recusada na etapa de %s', stage);
+      throw new Error(`O WhatsApp recusou a solicitação na etapa de ${stage}. Confira o número do contato e a conexão antes de tentar novamente.`);
     }
     throw error;
   }
@@ -71,7 +71,7 @@ async function start(clean=false){
     sock.ev.on('creds.update',auth.saveCreds);
     sock.ev.on('messages.upsert', event => {
       receiveContacts(event, baileys.normalizeMessageContent).catch(error => {
-        console.warn('N�o foi poss�vel registrar os contatos compartilhados:', error.message);
+        console.warn('Não foi possível registrar os contatos compartilhados:', error.message);
       });
     });
     sock.ev.on('messages.update', async updates => {
@@ -89,7 +89,7 @@ async function start(clean=false){
       if(u.connection==='open'){state.ready=true; state.qr=null; state.status='Conectado via Baileys'; state.connectedAt=new Date().toISOString(); state.lastError=null; state.phone=String(sock.user?.id||'').split(':')[0].split('@')[0]||null;}
       if(u.connection==='close'){
         state.ready=false; const reason=u.lastDisconnect?.error?new Boom(u.lastDisconnect.error)?.output?.statusCode:undefined; const reconnect=reason!==DisconnectReason.loggedOut;
-        state.lastError=u.lastDisconnect?.error?.message||null; state.status=reconnect?'Conex�o caiu, reconectando':'WhatsApp desconectado'; sock=null;
+        state.lastError=u.lastDisconnect?.error?.message||null; state.status=reconnect?'Conexão caiu, reconectando':'WhatsApp desconectado'; sock=null;
         if(reconnect){reconnectTimer=setTimeout(()=>start(false).catch(()=>{}),5000);}
       }
     });
